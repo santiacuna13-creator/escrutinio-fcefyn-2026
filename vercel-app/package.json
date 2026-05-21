@@ -1,0 +1,13 @@
+{
+  "name": "escrutinio-fcefyn-2026",
+  "version": "1.0.0",
+  "description": "Dashboard de escrutinio FCEFyN 2026 con sincronizacion en tiempo real via Vercel KV",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "@vercel/kv": "^1.0.1"
+  }
+}

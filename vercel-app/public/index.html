@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escrutinio FCEFyN 2026 — Estudiantes</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f3f4f6; color: #1f2937; min-height: 100vh; }
+  header { background: linear-gradient(135deg, #1F3864 0%, #2E5597 100%); color: white; padding: 18px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+  header h1 { font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  header .subtitle { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  header button { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: background 0.2s; }
+  header button:hover { background: rgba(255,255,255,0.25); }
+  header button.danger { background: rgba(220,38,38,0.4); border-color: rgba(220,38,38,0.6); }
+  header button.danger:hover { background: rgba(220,38,38,0.6); }
+
+  .tabs { background: white; padding: 0 24px; border-bottom: 1px solid #e5e7eb; display: flex; gap: 4px; overflow-x: auto; position: sticky; top: 110px; z-index: 99; }
+  .tab { padding: 12px 18px; cursor: pointer; border: none; background: transparent; color: #6b7280; font-weight: 600; font-size: 0.9rem; border-bottom: 3px solid transparent; white-space: nowrap; transition: all 0.15s; }
+  .tab:hover { color: #1F3864; }
+  .tab.active { color: #1F3864; border-bottom-color: #1F3864; }
+
+  main { padding: 24px; max-width: 1500px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #1F3864; }
+  .kpi.green { border-left-color: #548235; }
+  .kpi.orange { border-left-color: #C65911; }
+  .kpi.purple { border-left-color: #7B2CBF; }
+  .kpi-label { font-size: 0.78rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  .kpi-value { font-size: 1.8rem; font-weight: 700; color: #1F3864; margin-top: 4px; }
+  .kpi-detail { font-size: 0.82rem; color: #6b7280; margin-top: 4px; }
+
+  .card { background: white; border-radius: 10px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+  .card h2 { color: #1F3864; font-size: 1.1rem; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #e5e7eb; }
+
+  .selectores { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .selectores label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+  .selectores select { padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; min-width: 180px; background: white; cursor: pointer; }
+
+  .mesa-info { background: #f9fafb; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; font-size: 0.88rem; }
+  .mesa-info div { display: flex; flex-direction: column; }
+  .mesa-info .label { font-size: 0.72rem; color: #6b7280; text-transform: uppercase; font-weight: 600; }
+  .mesa-info .value { font-weight: 600; color: #1f2937; }
+
+  table.votos { width: 100%; border-collapse: collapse; }
+  table.votos th, table.votos td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+  table.votos th { background: #f3f4f6; font-size: 0.8rem; text-transform: uppercase; color: #374151; font-weight: 700; }
+  table.votos td.num { color: #6b7280; font-weight: 600; width: 50px; }
+  table.votos td.input { width: 120px; }
+  table.votos td.input input { width: 100px; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; text-align: right; background: #FFF9E6; }
+  table.votos td.input input:focus { outline: 2px solid #1F3864; outline-offset: -1px; background: white; }
+  table.votos tr.extra { background: #f9fafb; }
+  table.votos tr.total td { font-weight: 700; background: #FFE699; font-size: 1rem; padding: 10px 12px; }
+  table.votos td.total-val { text-align: right; padding-right: 20px; }
+
+  .control { margin-top: 16px; padding: 12px 16px; border-radius: 8px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .control.ok { background: #d1fae5; color: #065f46; }
+  .control.warn { background: #fee2e2; color: #991b1b; }
+  .control.empty { background: #f3f4f6; color: #6b7280; }
+
+  .btn { padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; border: none; font-size: 0.9rem; transition: all 0.15s; }
+  .btn-primary { background: #1F3864; color: white; }
+  .btn-primary:hover { background: #2E5597; }
+  .btn-secondary { background: #e5e7eb; color: #1f2937; }
+  .btn-danger { background: #DC2626; color: white; }
+  .botones { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+  .cargo-section { margin-bottom: 32px; }
+  .cargo-section h3 { background: #2E5597; color: white; padding: 10px 16px; border-radius: 8px 8px 0 0; font-size: 1rem; }
+  .cargo-section .table-wrap { border-radius: 0 0 8px 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .cargo-section table { width: 100%; border-collapse: collapse; background: white; }
+  .cargo-section th, .cargo-section td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 0.9rem; }
+  .cargo-section th { background: #f3f4f6; font-weight: 700; }
+  .cargo-section td.num { color: #6b7280; font-weight: 600; }
+  .cargo-section td.val { text-align: right; font-weight: 600; }
+  .cargo-section td.pct { text-align: right; color: #1F3864; font-weight: 600; }
+  .cargo-section td.banca { text-align: center; font-weight: 700; color: #047857; background: #d1fae5; font-size: 1.1rem; }
+  .cargo-section td.banca-cero { color: #9ca3af; background: #f3f4f6; }
+  .cargo-section tr.extra { background: #f9fafb; color: #6b7280; }
+  .cargo-section tr.total td { background: #FFE699; font-weight: 700; font-size: 1rem; }
+
+  .dhondt-detail { background: #f9fafb; padding: 14px; margin-top: 10px; border-radius: 8px; font-size: 0.82rem; }
+  .dhondt-detail h4 { color: #1F3864; margin-bottom: 8px; font-size: 0.9rem; }
+  .dhondt-detail table { width: 100%; background: white; }
+  .dhondt-detail td, .dhondt-detail th { padding: 6px 10px; text-align: center; border: 1px solid #e5e7eb; }
+  .dhondt-detail td.cociente-asignado { background: #d1fae5; color: #047857; font-weight: 700; }
+  .dhondt-detail .toggle-btn { background: transparent; border: 1px dashed #9ca3af; color: #6b7280; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
+  .dhondt-content { display: none; margin-top: 8px; }
+  .dhondt-content.open { display: block; }
+
+  .mesas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .mesa-tile { background: white; padding: 12px; border-radius: 8px; border: 2px solid #e5e7eb; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .mesa-tile:hover { border-color: #1F3864; transform: translateY(-2px); }
+  .mesa-tile.complete { background: #d1fae5; border-color: #059669; }
+  .mesa-tile.partial { background: #fef3c7; border-color: #d97706; }
+  .mesa-tile .num { font-size: 1.5rem; font-weight: 700; color: #1F3864; }
+  .mesa-tile .escuela { font-size: 0.75rem; color: #6b7280; font-weight: 600; margin-top: 2px; }
+  .mesa-tile .estado { font-size: 0.72rem; margin-top: 4px; }
+  .mesa-tile.complete .estado { color: #059669; }
+  .mesa-tile.partial .estado { color: #d97706; }
+
+  .chart-container { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; position: relative; height: 360px; }
+
+  .escuela-table-wrap { overflow-x: auto; }
+  .escuela-table { min-width: 800px; }
+  .escuela-table th, .escuela-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #e5e7eb; font-size: 0.86rem; }
+  .escuela-table th { background: #1F3864; color: white; font-weight: 700; text-align: center; font-size: 0.78rem; }
+  .escuela-table th:first-child { text-align: left; }
+  .escuela-table td:first-child { text-align: left; font-weight: 700; color: #1F3864; }
+  .escuela-table .winner-cell { background: #d1fae5; font-weight: 700; color: #047857; }
+  .escuela-table .total-col { background: #FFE699; font-weight: 700; }
+  .escuela-table tfoot td { background: #2E5597; color: white; font-weight: 700; }
+  .escuela-table tfoot td:first-child { text-align: left; }
+
+  footer { text-align: center; padding: 30px 24px; color: #9ca3af; font-size: 0.8rem; }
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 8px; font-weight: 600; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; transform: translateY(100px); opacity: 0; transition: all 0.3s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { background: #059669; }
+  .toast.error { background: #DC2626; }
+  .toast.info { background: #1F3864; }
+
+  /* Sync badge */
+  .sync-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); padding: 4px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
+  .sync-badge .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .sync-badge.online .dot { background: #34d399; box-shadow: 0 0 6px #34d399; }
+  .sync-badge.syncing .dot { background: #fbbf24; animation: pulse 1s infinite; }
+  .sync-badge.offline .dot { background: #f87171; }
+  .sync-badge.error .dot { background: #ef4444; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.3); } }
+  .who-input { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; max-width: 140px; }
+  .who-input::placeholder { color: rgba(255,255,255,0.5); }
+
+  @media print { header, .tabs, .botones, .selectores, footer { display: none !important; } .view { display: block !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>
+    🗳️ ESCRUTINIO FCEFyN 2026 — Claustro Estudiantes
+    <span class="sync-badge offline" id="sync-badge" title="Estado de sincronizacion">
+      <span class="dot"></span><span id="sync-text">Offline</span>
+    </span>
+  </h1>
+  <div class="subtitle">
+    Universidad Nacional de Córdoba · Centro · Consejos · Rector · D'Hondt en vivo
+    <input type="text" class="who-input" id="who-input" placeholder="Tu nombre" onchange="saveWho()">
+  </div>
+  <div class="actions">
+    <button onclick="syncNow()">🔄 Sincronizar</button>
+    <button onclick="exportarExcel()">📥 Exportar a Excel</button>
+    <button onclick="exportarJSON()">💾 Backup JSON</button>
+    <button onclick="importarJSON()">📂 Importar</button>
+    <input type="file" id="importFile" style="display:none" accept=".json" onchange="cargarJSON(event)">
+    <button class="danger" onclick="resetTodo()">🗑️ Borrar todo</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" onclick="showView('resumen', this)">📊 Resumen + D'Hondt</button>
+  <button class="tab" onclick="showView('carga', this)">✍️ Carga de actas</button>
+  <button class="tab" onclick="showView('escuela', this)">🏫 Por escuela</button>
+  <button class="tab" onclick="showView('mesas', this)">🗂️ Mesas</button>
+  <button class="tab" onclick="showView('listas', this)">📋 Listas</button>
+</nav>
+
+<main>
+
+<section class="view active" id="view-resumen">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Mesas escrutadas (Centro)</div><div class="kpi-value" id="kpi-mesas">0 / 25</div><div class="kpi-detail" id="kpi-mesas-pct">0% completado</div></div>
+    <div class="kpi green"><div class="kpi-label">Votos cargados (Centro)</div><div class="kpi-value" id="kpi-votos">0</div><div class="kpi-detail">Padrón total: 10.585</div></div>
+    <div class="kpi orange"><div class="kpi-label">Participación general</div><div class="kpi-value" id="kpi-participacion">—</div><div class="kpi-detail">sobre padrón total</div></div>
+    <div class="kpi purple"><div class="kpi-label">Última actualización</div><div class="kpi-value" id="kpi-update" style="font-size: 1rem;">—</div><div class="kpi-detail" id="kpi-update-by">sin datos</div></div>
+  </div>
+  <div id="resumen-contenido"></div>
+</section>
+
+<section class="view" id="view-carga">
+  <div class="card">
+    <h2>Cargar acta de mesa</h2>
+    <div class="selectores">
+      <label>Cargo
+        <select id="sel-cargo" onchange="renderCargaForm()">
+          <option value="centro">Centro de Estudiantes</option>
+          <option value="cescuela">Consejo de Escuela</option>
+          <option value="cdirectivo">Consejo Directivo</option>
+          <option value="csuperior">Consejo Superior</option>
+          <option value="rector">Rector / Vicerrector</option>
+        </select>
+      </label>
+      <label>Mesa <select id="sel-mesa" onchange="renderCargaForm()"></select></label>
+    </div>
+    <div class="mesa-info" id="mesa-info"></div>
+    <div id="form-carga"></div>
+    <div class="control" id="control"></div>
+    <div class="botones">
+      <button class="btn btn-primary" onclick="guardarMesa()">💾 Guardar mesa</button>
+      <button class="btn btn-secondary" onclick="limpiarFormulario()">🔄 Limpiar campos</button>
+      <button class="btn btn-danger" onclick="borrarMesa()">🗑️ Borrar carga de esta mesa</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-escuela">
+  <div class="card">
+    <h2>🏫 Resultados desagregados por escuela</h2>
+    <p style="margin-bottom: 16px; color: #6b7280; font-size: 0.9rem;">Cada cargo muestra una tabla cruzada: filas = escuelas, columnas = agrupaciones. Celdas verdes = lista mas votada en esa escuela.</p>
+    <div id="escuela-contenido"></div>
+  </div>
+</section>
+
+<section class="view" id="view-mesas">
+  <div class="card">
+    <h2>Estado de carga por mesa</h2>
+    <p style="margin-bottom: 16px; color: #6b7280; font-size: 0.9rem;">Verde = 5/5 cargos cargados. Amarillo = parcial. Click para ir a la carga.</p>
+    <div class="mesas-grid" id="mesas-grid"></div>
+  </div>
+</section>
+
+<section class="view" id="view-listas">
+  <div class="card"><h2>📋 Listas y bancas por cargo</h2><div id="listas-contenido"></div></div>
+</section>
+
+</main>
+
+<footer>Dashboard de Escrutinio FCEFyN 2026 · Sincronizacion via Vercel KV cuando el badge esta en verde · Backup local en localStorage</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== DATOS BASE =====
+const MESAS = [
+  {mesa:1,urna:'URNA 1139',escuela:'BIOMEDICAS',presidente:'Myriam Llaurado',padron_escuela:1872,padron_mesa:624},
+  {mesa:2,urna:'URNA 1138',escuela:'BIOMEDICAS',presidente:'Pablo Allegrini',padron_escuela:1872,padron_mesa:624},
+  {mesa:3,urna:'URNA 1137',escuela:'BIOMEDICAS',presidente:'Haydée Osman',padron_escuela:1872,padron_mesa:624},
+  {mesa:4,urna:'URNA 1136',escuela:'CIVIL',presidente:'Marcelo Andrés',padron_escuela:1699,padron_mesa:566},
+  {mesa:5,urna:'URNA 1135',escuela:'CIVIL',presidente:'Maria Eugenia Lezana',padron_escuela:1699,padron_mesa:566},
+  {mesa:6,urna:'URNA 1134',escuela:'CIVIL',presidente:'Tomas Funes',padron_escuela:1699,padron_mesa:567},
+  {mesa:7,urna:'URNA 1133',escuela:'QUIMICA',presidente:'Yamila Lucero',padron_escuela:787,padron_mesa:394},
+  {mesa:8,urna:'URNA 1132',escuela:'QUIMICA',presidente:'Juan Atea',padron_escuela:787,padron_mesa:393},
+  {mesa:9,urna:'URNA 1131',escuela:'GEOLOGIA',presidente:'Facundo Torres',padron_escuela:430,padron_mesa:215},
+  {mesa:10,urna:'URNA 1130',escuela:'GEOLOGIA',presidente:'Noelia Lombardo Gallardo',padron_escuela:430,padron_mesa:215},
+  {mesa:11,urna:'URNA 1129',escuela:'BIOLOGIA',presidente:'Marianella Cardarelli',padron_escuela:1054,padron_mesa:351},
+  {mesa:12,urna:'URNA 1128',escuela:'BIOLOGIA',presidente:'Elier Allende',padron_escuela:1054,padron_mesa:351},
+  {mesa:13,urna:'URNA 1127',escuela:'BIOLOGIA',presidente:'Luciana Vega',padron_escuela:1054,padron_mesa:352},
+  {mesa:14,urna:'URNA 1126',escuela:'INDUSTRIAL',presidente:'Gabriela Sacchi',padron_escuela:822,padron_mesa:411},
+  {mesa:15,urna:'URNA 1125',escuela:'INDUSTRIAL',presidente:'Pedro Artaza',padron_escuela:822,padron_mesa:411},
+  {mesa:16,urna:'URNA 1124',escuela:'AERONAUTICA',presidente:'Gabriela Ferrari',padron_escuela:998,padron_mesa:499},
+  {mesa:17,urna:'URNA 1123',escuela:'AERONAUTICA',presidente:'Guillermo Barquinero',padron_escuela:998,padron_mesa:499},
+  {mesa:18,urna:'URNA 1122',escuela:'COMPUTACION',presidente:'Germán Assum',padron_escuela:1082,padron_mesa:360},
+  {mesa:19,urna:'URNA 1121',escuela:'COMPUTACION',presidente:'Gabriel Harada',padron_escuela:1082,padron_mesa:361},
+  {mesa:20,urna:'URNA 1120',escuela:'COMPUTACION',presidente:'Fredy Maldonado',padron_escuela:1082,padron_mesa:361},
+  {mesa:21,urna:'URNA 1119',escuela:'AGRIMENSURA',presidente:'Cecilia Bruni',padron_escuela:196,padron_mesa:196},
+  {mesa:22,urna:'URNA 1118',escuela:'ELECTRONICA',presidente:'Florencia Gonzalez',padron_escuela:483,padron_mesa:483},
+  {mesa:23,urna:'URNA 1117',escuela:'MECANICA',presidente:'Lorena Sarmiento',padron_escuela:1162,padron_mesa:387},
+  {mesa:24,urna:'URNA 1116',escuela:'MECANICA',presidente:'Rosana Ugaz Filippa',padron_escuela:1162,padron_mesa:387},
+  {mesa:25,urna:'URNA 1115',escuela:'MECANICA',presidente:'Victoria Lo Celso',padron_escuela:1162,padron_mesa:388}
+];
+
+const ESCUELAS = ['BIOMEDICAS','CIVIL','QUIMICA','GEOLOGIA','BIOLOGIA','INDUSTRIAL','AERONAUTICA','COMPUTACION','AGRIMENSURA','ELECTRONICA','MECANICA'];
+
+const CARGOS = {
+  centro: { nombre:'Centro de Estudiantes', bancas:7, bancas_label:'secretarías', nivel:'facultad',
+    listas:[{num:'49',nombre:'La Marea + Maleza'},{num:'13',nombre:'La Mella - Exactas'},{num:'33',nombre:'CEU - Compromiso Estudiantil Universitario'},{num:'15',nombre:'Franja Morada - Juventud Radical'},{num:'11',nombre:'ABM - Agrupación Bialet Massé'},{num:'31',nombre:'CTP - Ciencia, Tecnología y Patria'},{num:'69',nombre:'NGI - Nueva Generación Independiente'}] },
+  cescuela: { nombre:'Consejo de Escuela', bancas:2, bancas_label:'bancas por escuela', nivel:'escuela',
+    listas:[{num:'11',nombre:'ABM - Agrupación Bialet Massé'},{num:'33',nombre:'CEU - Compromiso Estudiantil Universitario'}] },
+  cdirectivo: { nombre:'Consejo Directivo', bancas:6, bancas_label:'bancas', nivel:'facultad',
+    listas:[{num:'33',nombre:'CEU - Compromiso Estudiantil Universitario'},{num:'13',nombre:'La Mella Exactas'},{num:'11',nombre:'ABM - Agrupación Bialet Massé'},{num:'31',nombre:'CTP - Ciencia, Tecnología y Patria'},{num:'15',nombre:'Franja Morada'},{num:'49',nombre:'La Maleza + La Marea + UJS - PO'}] },
+  csuperior: { nombre:'Consejo Superior', bancas:0, bancas_label:'(reparto a nivel UNC)', nivel:'facultad',
+    listas:[{num:'9',nombre:'Compromiso por la Educación Pública'},{num:'3',nombre:'Reforma'},{num:'5',nombre:'Frente de Izquierda Unidad'},{num:'8',nombre:'La Fuerza Universitaria'},{num:'2',nombre:'Juventud Anticapitalista ¡Ya Basta!'}] },
+  rector: { nombre:'Rector / Vicerrector', bancas:0, bancas_label:'(reparto ponderado a nivel UNC)', nivel:'facultad',
+    listas:[{num:'S',nombre:'SOMOS — Jhon Boretto / Mariela Marchisio'},{num:'V',nombre:'VAMOS — Pedro Pérez / Liliana Córdoba'}] }
+};
+
+const EXTRAS = ['nulos','blancos','recurridos','impugnados'];
+const EXTRAS_LABEL = {nulos:'Votos Nulos',blancos:'Votos Blancos',recurridos:'Votos Recurridos',impugnados:'Votos Impugnados'};
+const PADRON_TOTAL = 10585;
+const STORAGE_KEY = 'escrutinio_fcefyn_2026_v3';
+const WHO_KEY = 'escrutinio_who';
+
+// ===== SYNC CONFIG =====
+const API_ENDPOINT = '/api/state';
+const POLL_INTERVAL_MS = 3000;
+const SYNC_ENABLED = true;
+let syncStatus = 'offline';
+let isPushing = false;
+let pollTimer = null;
+let who = '';
+
+// ===== STATE =====
+let state = {};
+let lastUpdate = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { const o = JSON.parse(raw); state = o.state||{}; lastUpdate = o.lastUpdate||null; }
+    who = localStorage.getItem(WHO_KEY) || '';
+    const wi = document.getElementById('who-input');
+    if (wi) wi.value = who;
+  } catch (e) { console.error(e); state = {}; }
+}
+
+function saveState(pushToServer = true) {
+  lastUpdate = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({state, lastUpdate}));
+  renderResumen(); renderMesasGrid(); renderEscuela();
+  if (pushToServer && SYNC_ENABLED) syncPush();
+}
+
+function saveWho() {
+  who = (document.getElementById('who-input').value || '').trim();
+  localStorage.setItem(WHO_KEY, who);
+}
+
+function getMesaData(c, m) {
+  if (!state[c]) state[c] = {};
+  if (!state[c][m]) state[c][m] = {};
+  return state[c][m];
+}
+
+// ===== SYNC =====
+function setSyncStatus(s, t) {
+  syncStatus = s;
+  const b = document.getElementById('sync-badge');
+  const x = document.getElementById('sync-text');
+  if (!b || !x) return;
+  b.className = 'sync-badge ' + s;
+  x.textContent = t || ({online:'En linea',syncing:'Sincronizando',offline:'Offline',error:'Error'})[s];
+}
+
+async function syncPull() {
+  if (!SYNC_ENABLED) return null;
+  try {
+    setSyncStatus('syncing');
+    const res = await fetch(API_ENDPOINT, {method:'GET', cache:'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.lastUpdate && (!lastUpdate || data.lastUpdate > lastUpdate)) {
+      state = data.state;
+      lastUpdate = data.lastUpdate;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({state, lastUpdate}));
+      renderResumen(); renderMesasGrid(); renderEscuela(); renderCargaForm();
+      setSyncStatus('online', 'Actualizado' + (data.updatedBy ? ' por ' + data.updatedBy : ''));
+    } else {
+      setSyncStatus('online', 'En linea');
+    }
+    return data;
+  } catch (e) {
+    console.warn('syncPull', e);
+    setSyncStatus('error', 'Sin conexion');
+    return null;
+  }
+}
+
+async function syncPush() {
+  if (!SYNC_ENABLED || isPushing) return;
+  isPushing = true;
+  try {
+    setSyncStatus('syncing', 'Guardando...');
+    const res = await fetch(API_ENDPOINT, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({state, lastUpdate, updatedBy: who || 'anonimo'})
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setSyncStatus('online', 'Guardado');
+  } catch (e) {
+    console.warn('syncPush', e);
+    setSyncStatus('error', 'No se pudo guardar');
+  } finally { isPushing = false; }
+}
+
+function startPolling() {
+  if (!SYNC_ENABLED) { setSyncStatus('offline','Modo offline'); return; }
+  syncPull();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (!isPushing) syncPull(); }, POLL_INTERVAL_MS);
+}
+
+function syncNow() { syncPull().then(()=>showToast('🔄 Sincronizado','info')); }
+
+// ===== UI =====
+function showView(n, btn) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('view-'+n).classList.add('active');
+  btn.classList.add('active');
+  if (n==='resumen') renderResumen();
+  if (n==='mesas') renderMesasGrid();
+  if (n==='listas') renderListas();
+  if (n==='carga') renderCargaForm();
+  if (n==='escuela') renderEscuela();
+}
+
+function showToast(m, t='info') {
+  const x = document.getElementById('toast');
+  x.textContent = m;
+  x.className = 'toast ' + t + ' show';
+  setTimeout(()=>x.classList.remove('show'), 2500);
+}
+
+// ===== D'HONDT =====
+function dhondt(listas, bancas) {
+  const r = listas.map(l=>({...l, bancas:0, cocientes:[]}));
+  if (bancas <= 0) return {asignacion:r};
+  r.forEach(x => {
+    for (let d=1; d<=bancas; d++) x.cocientes.push({div:d, valor:x.votos/d + x.votos/1e9, asignada:false});
+  });
+  const todos = [];
+  r.forEach((x,i) => x.cocientes.forEach((c,ci) => todos.push({i, ci, valor:c.valor})));
+  todos.sort((a,b) => b.valor - a.valor);
+  for (let k=0; k<bancas; k++) {
+    const c = todos[k];
+    if (!c || c.valor <= 0) break;
+    r[c.i].bancas++;
+    r[c.i].cocientes[c.ci].asignada = true;
+  }
+  return {asignacion:r};
+}
+
+// ===== CARGA =====
+function poblarSelectMesa() {
+  const s = document.getElementById('sel-mesa');
+  s.innerHTML = '';
+  MESAS.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.mesa;
+    o.textContent = `Mesa ${m.mesa} — ${m.escuela} (${m.urna})`;
+    s.appendChild(o);
+  });
+}
+
+function renderCargaForm() {
+  const ck = document.getElementById('sel-cargo').value;
+  const mn = parseInt(document.getElementById('sel-mesa').value);
+  const mesa = MESAS.find(m => m.mesa === mn);
+  const cargo = CARGOS[ck];
+  if (!mesa) return;
+  document.getElementById('mesa-info').innerHTML = `
+    <div><span class="label">N° Mesa</span><span class="value">${mesa.mesa}</span></div>
+    <div><span class="label">N° Urna</span><span class="value">${mesa.urna}</span></div>
+    <div><span class="label">Escuela</span><span class="value">${mesa.escuela}</span></div>
+    <div><span class="label">Presidente</span><span class="value">${mesa.presidente}</span></div>
+    <div><span class="label">Padrón mesa</span><span class="value">${mesa.padron_mesa}</span></div>
+    <div><span class="label">Padrón escuela</span><span class="value">${mesa.padron_escuela.toLocaleString('es-AR')}</span></div>`;
+  const d = getMesaData(ck, mn);
+  let h = `<table class="votos"><thead><tr><th>N°</th><th>Agrupación</th><th style="text-align:right;">Votos</th></tr></thead><tbody>`;
+  cargo.listas.forEach(l => {
+    const k = 'l'+l.num, v = d[k] || '';
+    h += `<tr><td class="num">${l.num}</td><td>${l.nombre}</td><td class="input"><input type="number" min="0" id="inp-${k}" value="${v}" oninput="actualizarTotal()"></td></tr>`;
+  });
+  EXTRAS.forEach(e => {
+    const v = d[e] || '';
+    h += `<tr class="extra"><td class="num">—</td><td><strong>${EXTRAS_LABEL[e]}</strong></td><td class="input"><input type="number" min="0" id="inp-${e}" value="${v}" oninput="actualizarTotal()"></td></tr>`;
+  });
+  h += `<tr class="total"><td colspan="2">TOTAL</td><td class="total-val" id="total-val">0</td></tr></tbody></table>`;
+  document.getElementById('form-carga').innerHTML = h;
+  actualizarTotal();
+}
+
+function actualizarTotal() {
+  const ck = document.getElementById('sel-cargo').value;
+  const mn = parseInt(document.getElementById('sel-mesa').value);
+  const mesa = MESAS.find(m => m.mesa === mn);
+  const cargo = CARGOS[ck];
+  let t = 0;
+  cargo.listas.forEach(l => { t += parseInt(document.getElementById('inp-l'+l.num).value) || 0; });
+  EXTRAS.forEach(e => { t += parseInt(document.getElementById('inp-'+e).value) || 0; });
+  document.getElementById('total-val').textContent = t.toLocaleString('es-AR');
+  const c = document.getElementById('control');
+  if (t === 0) { c.className='control empty'; c.innerHTML='⚪ <span>Sin cargar. Completá los votos y presioná Guardar.</span>'; }
+  else if (t > mesa.padron_mesa) { c.className='control warn'; c.innerHTML=`⚠️ <span>Total (${t}) EXCEDE padrón estimado (${mesa.padron_mesa}). Revisar.</span>`; }
+  else { c.className='control ok'; c.innerHTML=`✅ <span>TOTAL = ${t} · participación ${(t/mesa.padron_mesa*100).toFixed(1)}% sobre padrón mesa.</span>`; }
+}
+
+function guardarMesa() {
+  const ck = document.getElementById('sel-cargo').value;
+  const mn = parseInt(document.getElementById('sel-mesa').value);
+  const cargo = CARGOS[ck];
+  const d = {};
+  cargo.listas.forEach(l => { const v = parseInt(document.getElementById('inp-l'+l.num).value)||0; if (v>0) d['l'+l.num]=v; });
+  EXTRAS.forEach(e => { const v = parseInt(document.getElementById('inp-'+e).value)||0; if (v>0) d[e]=v; });
+  if (!state[ck]) state[ck] = {};
+  state[ck][mn] = d;
+  saveState();
+  showToast(`💾 Mesa ${mn} guardada (${cargo.nombre})`, 'success');
+}
+
+function limpiarFormulario() {
+  document.querySelectorAll('#form-carga input').forEach(i => i.value = '');
+  actualizarTotal();
+}
+
+function borrarMesa() {
+  const ck = document.getElementById('sel-cargo').value;
+  const mn = parseInt(document.getElementById('sel-mesa').value);
+  if (!confirm(`¿Borrar carga de mesa ${mn} en ${CARGOS[ck].nombre}?`)) return;
+  if (state[ck] && state[ck][mn]) { delete state[ck][mn]; saveState(); renderCargaForm(); showToast('🗑️ Mesa borrada','info'); }
+}
+
+// ===== CALCULOS =====
+function calcularTotales(ck, filtroEscuela=null) {
+  const cargo = CARGOS[ck];
+  const tot = {};
+  cargo.listas.forEach(l => tot['l'+l.num] = 0);
+  EXTRAS.forEach(e => tot[e] = 0);
+  let tg=0, tv=0, mc=0;
+  const data = state[ck] || {};
+  Object.keys(data).forEach(mns => {
+    const mn = parseInt(mns);
+    const mesa = MESAS.find(m => m.mesa === mn);
+    if (!mesa) return;
+    if (filtroEscuela && mesa.escuela !== filtroEscuela) return;
+    const m = data[mns];
+    let s = 0;
+    cargo.listas.forEach(l => { const v = m['l'+l.num]||0; tot['l'+l.num] += v; tv += v; s += v; });
+    EXTRAS.forEach(e => { const v = m[e]||0; tot[e] += v; s += v; });
+    tg += s;
+    if (s > 0) mc++;
+  });
+  return {totales:tot, totalGeneral:tg, totalValidos:tv, mesasCargadas:mc};
+}
+
+// ===== RESUMEN =====
+function renderResumen() {
+  const c = document.getElementById('resumen-contenido');
+  const r = calcularTotales('centro');
+  document.getElementById('kpi-mesas').textContent = r.mesasCargadas + ' / 25';
+  document.getElementById('kpi-mesas-pct').textContent = (r.mesasCargadas/25*100).toFixed(1) + '% completado';
+  document.getElementById('kpi-votos').textContent = r.totalGeneral.toLocaleString('es-AR');
+  document.getElementById('kpi-participacion').textContent = r.totalGeneral===0 ? '—' : (r.totalGeneral/PADRON_TOTAL*100).toFixed(1)+'%';
+  document.getElementById('kpi-update').textContent = lastUpdate ? new Date(lastUpdate).toLocaleString('es-AR') : '—';
+  let html = '';
+  Object.keys(CARGOS).forEach(ck => {
+    const cargo = CARGOS[ck];
+    if (cargo.nivel === 'escuela') html += renderConsejoEscuela(ck, cargo);
+    else html += renderCargoFacultad(ck, cargo);
+  });
+  c.innerHTML = html;
+  setTimeout(() => {
+    Object.keys(CARGOS).forEach(ck => {
+      const cargo = CARGOS[ck];
+      if (cargo.nivel === 'escuela') return;
+      const calc = calcularTotales(ck);
+      const canvas = document.getElementById('chart-'+ck);
+      if (!canvas) return;
+      if (canvas._chart) canvas._chart.destroy();
+      const labels = cargo.listas.map(l => `N°${l.num} · ${l.nombre.split('-')[0].split('—')[0].trim().substring(0,28)}`);
+      const data = cargo.listas.map(l => calc.totales['l'+l.num]||0);
+      canvas._chart = new Chart(canvas, {
+        type:'bar',
+        data:{labels, datasets:[{label:'Votos', data, backgroundColor:['#1F3864','#2E5597','#4472C4','#548235','#C65911','#7B2CBF','#B91C1C','#0E7490','#9F1239'], borderRadius:6}]},
+        options:{maintainAspectRatio:false, plugins:{legend:{display:false}, title:{display:true, text:cargo.nombre}}, scales:{y:{beginAtZero:true}}}
+      });
+    });
+  }, 50);
+}
+
+function renderCargoFacultad(ck, cargo) {
+  const calc = calcularTotales(ck);
+  const tl = cargo.listas.map(l => ({...l, votos: calc.totales['l'+l.num]||0}));
+  const dh = cargo.bancas > 0 ? dhondt(tl, cargo.bancas) : null;
+  let mv = 0, gan = null;
+  tl.forEach(l => { if (l.votos > mv) { mv = l.votos; gan = l.num; } });
+  const bi = cargo.bancas > 0 ? `${cargo.bancas} ${cargo.bancas_label}` : cargo.bancas_label;
+  let h = `<div class="cargo-section">
+    <h3>${cargo.nombre} — ${calc.mesasCargadas}/25 mesas · ${calc.totalGeneral.toLocaleString('es-AR')} votos · ${bi}</h3>
+    <div class="table-wrap"><table><thead><tr><th>N°</th><th>Agrupación</th><th style="text-align:right;">Votos</th><th style="text-align:right;">% válidos</th><th style="text-align:right;">% total</th>${cargo.bancas>0?'<th style="text-align:center;">Bancas</th>':''}</tr></thead><tbody>`;
+  tl.forEach((l, i) => {
+    const pv = calc.totalValidos===0 ? '—' : (l.votos/calc.totalValidos*100).toFixed(2)+'%';
+    const pt = calc.totalGeneral===0 ? '—' : (l.votos/calc.totalGeneral*100).toFixed(2)+'%';
+    const win = (l.num === gan && l.votos > 0);
+    const b = dh ? dh.asignacion[i].bancas : null;
+    h += `<tr><td class="num">${l.num}${win?' 🏆':''}</td><td>${l.nombre}</td><td class="val">${l.votos.toLocaleString('es-AR')}</td><td class="pct">${pv}</td><td class="pct">${pt}</td>${cargo.bancas>0?`<td class="banca ${b===0?'banca-cero':''}">${b}</td>`:''}</tr>`;
+  });
+  EXTRAS.forEach(e => {
+    const v = calc.totales[e]||0;
+    const pt = calc.totalGeneral===0 ? '—' : (v/calc.totalGeneral*100).toFixed(2)+'%';
+    h += `<tr class="extra"><td class="num">—</td><td>${EXTRAS_LABEL[e]}</td><td class="val">${v.toLocaleString('es-AR')}</td><td class="pct">—</td><td class="pct">${pt}</td>${cargo.bancas>0?'<td>—</td>':''}</tr>`;
+  });
+  h += `<tr class="total"><td colspan="2">TOTAL</td><td class="val">${calc.totalGeneral.toLocaleString('es-AR')}</td><td class="pct">${calc.totalValidos>0?'100%':'—'}</td><td class="pct">${calc.totalGeneral>0?'100%':'—'}</td>${cargo.bancas>0?`<td class="banca">${cargo.bancas}</td>`:''}</tr></tbody></table></div>`;
+  if (dh && cargo.bancas > 0) h += renderDhondtDetail(ck, cargo, dh);
+  h += `<div class="chart-container"><canvas id="chart-${ck}"></canvas></div></div>`;
+  return h;
+}
+
+function renderConsejoEscuela(ck, cargo) {
+  let h = `<div class="cargo-section">
+    <h3>${cargo.nombre} — D'Hondt por escuela (${cargo.bancas} bancas por escuela)</h3>
+    <div class="table-wrap"><table class="escuela-table"><thead><tr><th>Escuela</th>`;
+  cargo.listas.forEach(l => {
+    h += `<th>${l.num}<br><span style="font-size:0.7rem; font-weight:400;">${l.nombre.split('-')[0].trim().substring(0,18)}</span></th>`;
+    h += `<th style="background:#548235;">Bancas N°${l.num}</th>`;
+  });
+  EXTRAS.forEach(e => h += `<th>${EXTRAS_LABEL[e].replace('Votos ','')}</th>`);
+  h += `<th class="total-col">Total</th><th>Mesas</th></tr></thead><tbody>`;
+  let tg = {l:{}, e:{}, mesas:0, total:0};
+  cargo.listas.forEach(l => tg.l['l'+l.num] = 0);
+  EXTRAS.forEach(e => tg.e[e] = 0);
+  const bancasTotal = {};
+  cargo.listas.forEach(l => bancasTotal['l'+l.num] = 0);
+  ESCUELAS.forEach(esc => {
+    const calc = calcularTotales(ck, esc);
+    const tl = cargo.listas.map(l => ({...l, votos: calc.totales['l'+l.num]||0}));
+    const dh = dhondt(tl, cargo.bancas);
+    let mv = 0, gan = null;
+    tl.forEach(l => { if (l.votos > mv) { mv = l.votos; gan = l.num; } });
+    h += `<tr><td>${esc}</td>`;
+    tl.forEach((l, i) => {
+      const win = (l.num === gan && l.votos > 0);
+      h += `<td class="${win?'winner-cell':''}">${l.votos}</td>`;
+      const b = dh.asignacion[i].bancas;
+      h += `<td class="banca ${b===0?'banca-cero':''}">${b}</td>`;
+      tg.l['l'+l.num] += l.votos;
+      bancasTotal['l'+l.num] += b;
+    });
+    EXTRAS.forEach(e => { const v = calc.totales[e]||0; h += `<td>${v}</td>`; tg.e[e] += v; });
+    h += `<td class="total-col">${calc.totalGeneral}</td><td>${calc.mesasCargadas}</td></tr>`;
+    tg.mesas += calc.mesasCargadas;
+    tg.total += calc.totalGeneral;
+  });
+  h += `<tfoot><tr><td>TOTAL FCEFyN</td>`;
+  cargo.listas.forEach(l => h += `<td>${tg.l['l'+l.num]}</td><td>—</td>`);
+  TRAS.forEach(e => h += `<td>${tg.e[e]}</td>`);
+  h += `<td>${tg.total}</td><td>${tg.mesas}</td></tr></tfoot></table></div>`;
+  h += `<div class="dhondt-detail" style="margin-top:14px;"><h4>Bancas totales por lista</h4><table><thead><tr>`;
+  cargo.listas.forEach(l => h += `<th>N${l.num} ${l.nombre.split('-')[0].trim().substring(0,20)}</th>`);
+  h += `</tr></thead><tbody><tr>`;
+  cargo.listas.forEach(l => h += `<td class="cociente-asignado">${bancasTotal['l'+l.num]}</td>`);
+  h += `</tr></tbody></table></div></div>`;
+  return h;
+}
+
+function renderDhondtDetail(ck, cargo, dh) {
+  const id = 'dh-' + ck;
+  let h = `<div class="dhondt-detail"><button class="toggle-btn" onclick="toggleDhondt('${id}')">Ver detalle Dhondt</button><div class="dhondt-content" id="${id}"><table style="margin-top:8px;"><thead><tr><th>Lista</th>`;
+  for (let d=1; d<=cargo.bancas; d++) h += `<th>div${d}</th>`;
+  h += `<th>Bancas</th></tr></thead><tbody>`;
+  dh.asignacion.forEach(a => {
+    h += `<tr><td><strong>N${a.num}</strong> ${a.nombre.split('-')[0].trim().substring(0,25)}</td>`;
+    a.cocientes.forEach(c => h += `<td class="${c.asignada?'cociente-asignado':''}">${c.valor.toFixed(2)}</td>`);
+    h += `<td class="cociente-asignado">${a.bancas}</td></tr>`;
+  });
+  h += `</tbody></table></div></div>`;
+  return h;
+}
+
+function toggleDhondt(id) { const e = document.getElementById(id); if (e) e.classList.toggle('open'); }
+
+function renderEscuela() {
+  const c = document.getElementById('escuela-contenido');
+  let h = '';
+  Object.keys(CARGOS).forEach(ck => {
+    const cargo = CARGOS[ck];
+    if (cargo.nivel === 'escuela') return;
+    h += `<div class="cargo-section"><h3>${cargo.nombre}</h3><div class="table-wrap escuela-table-wrap"><table class="escuela-table"><thead><tr><th>Escuela</th>`;
+    cargo.listas.forEach(l => h += `<th>N${l.num}<br><span style="font-size:0.7rem; font-weight:400;">${l.nombre.split('-')[0].split(String.fromCharCode(8212))[0].trim().substring(0,18)}</span></th>`);
+    EXTRAS.forEach(e => h += `<th>${EXTRAS_LABEL[e].replace('Votos ','')}</th>`);
+    h += `<th class="total-col">Total</th><th>Mesas</th></tr></thead><tbody>`;
+    const tg = {}; cargo.listas.forEach(l => tg['l'+l.num] = 0); EXTRAS.forEach(e => tg[e] = 0);
+    let tm = 0, tv = 0;
+    ESCUELAS.forEach(esc => {
+      const calc = calcularTotales(ck, esc);
+      let mv = 0, gan = null;
+      cargo.listas.forEach(l => { const v = calc.totales['l'+l.num]||0; if (v>mv){mv=v; gan=l.num;} });
+      h += `<tr><td>${esc}</td>`;
+      cargo.listas.forEach(l => { const v = calc.totales['l'+l.num]||0; const w = (l.num===gan && v>0); h += `<td class="${w?'winner-cell':''}">${v}</td>`; tg['l'+l.num] += v; });
+      EXTRAS.forEach(e => { const v = calc.totales[e]||0; h += `<td>${v}</td>`; tg[e] += v; });
+      h += `<td class="total-col">${calc.totalGeneral}</td><td>${calc.mesasCargadas}</td></tr>`;
+      tm += calc.mesasCargadas; tv += calc.totalGeneral;
+    });
+    h += `<tfoot><tr><td>TOTAL FCEFyN</td>`;
+    cargo.listas.forEach(l => h += `<td>${tg['l'+l.num]}</td>`);
+    EXTRAS.forEach(e => h += `<td>${tg[e]}</td>`);
+    h += `<td>${tv}</td><td>${tm}</td></tr></tfoot></table></div></div>`;
+  });
+  c.innerHTML = h;
+}
+
+function renderMesasGrid() {
+  const g = document.getElementById('mesas-grid');
+  let h = '';
+  MESAS.forEach(m => {
+    let cc = 0;
+    Object.keys(CARGOS).forEach(ck => {
+      if (state[ck] && state[ck][m.mesa]) {
+        const d = state[ck][m.mesa];
+        if (Object.values(d).some(v => v > 0)) cc++;
+      }
+    });
+    let cl = 'empty', es = 'Sin cargar';
+    if (cc === 5) { cl = 'complete'; es = 'Completa (5/5)'; }
+    else if (cc > 0) { cl = 'partial'; es = `${cc}/5 cargos`; }
+    h += `<div class="mesa-tile ${cl}" onclick="irAMesa(${m.mesa})"><div class="num">${m.mesa}</div><div class="escuela">${m.escuela}</div><div class="estado">${es}</div></div>`;
+  });
+  g.innerHTML = h;
+}
+
+function irAMesa(n) { document.getElementById('sel-mesa').value = n; document.querySelectorAll('.tab')[1].click(); }
+
+function renderListas() {
+  const c = document.getElementById('listas-contenido');
+  let h = '';
+  Object.keys(CARGOS).forEach(ck => {
+    const cargo = CARGOS[ck];
+    const bi = cargo.bancas > 0 ? `${cargo.bancas} ${cargo.bancas_label}` : cargo.bancas_label;
+    h += `<div class="cargo-section"><h3>${cargo.nombre} - ${bi}</h3><div class="table-wrap"><table><thead><tr><th>N</th><th>Agrupacion</th></tr></thead><tbody>`;
+    cargo.listas.forEach(l => h += `<tr><td class="num">${l.num}</td><td>${l.nombre}</td></tr>`);
+    h += `</tbody></table></div></div>`;
+  });
+  c.innerHTML = h;
+}
+
+function exportarExcel() {
+  const wb = XLSX.utils.book_new();
+  const rd = [['CARGO','N','Agrupacion','Votos','% validos','% total','Bancas']];
+  Object.keys(CARGOS).forEach(ck => {
+    const cargo = CARGOS[ck];
+    if (cargo.nivel === 'escuela') {
+      ESCUELAS.forEach(esc => {
+        const calc = calcularTotales(ck, esc);
+        const tl = cargo.listas.map(l => Object.assign({}, l, {votos: calc.totales['l'+l.num]||0}));
+        const dh = dhondt(tl, cargo.bancas);
+        dh.asignacion.forEach(a => rd.push([cargo.nombre+' - '+esc, a.num, a.nombre, a.votos, '', '', a.bancas]));
+        EXTRAS.forEach(e => rd.push([cargo.nombre+' - '+esc, '', EXTRAS_LABEL[e], calc.totales[e]||0, '', '', '']));
+      });
+    } else {
+      const calc = calcularTotales(ck);
+      const tl = cargo.listas.map(l => Object.assign({}, l, {votos: calc.totales['l'+l.num]||0}));
+      const dh = cargo.bancas > 0 ? dhondt(tl, cargo.bancas) : null;
+      tl.forEach((l, i) => {
+        const pv = calc.totalValidos===0 ? '' : l.votos/calc.totalValidos;
+        const pt = calc.totalGeneral===0 ? '' : l.votos/calc.totalGeneral;
+        const b = dh ? dh.asignacion[i].bancas : '';
+        rd.push([cargo.nombre, l.num, l.nombre, l.votos, pv, pt, b]);
+      });
+      EXTRAS.forEach(e => {
+        const v = calc.totales[e]||0;
+        const pt = calc.totalGeneral===0 ? '' : v/calc.totalGeneral;
+        rd.push([cargo.nombre, '', EXTRAS_LABEL[e], v, '', pt, '']);
+      });
+      rd.push([cargo.nombre, '', 'TOTAL', calc.totalGeneral, '', '', cargo.bancas||'']);
+    }
+    rd.push([]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rd), 'Resumen + Bancas');
+  Object.keys(CARGOS).forEach(ck => {
+    const cargo = CARGOS[ck];
+    const hdr = ['N Mesa','Escuela','N Urna','Padron'];
+    cargo.listas.forEach(l => hdr.push('N'+l.num+' '+l.nombre.substring(0,30)));
+    EXTRAS.forEach(e => hdr.push(EXTRAS_LABEL[e]));
+    hdr.push('TOTAL');
+    const rows = [hdr];
+    MESAS.forEach(m => {
+      const row = [m.mesa, m.escuela, m.urna, m.padron_mesa];
+      const d = (state[ck] && state[ck][m.mesa]) || {};
+      let t = 0;
+      cargo.listas.forEach(l => { const v = d['l'+l.num]||0; row.push(v); t += v; });
+      EXTRAS.forEach(e => { const v = d[e]||0; row.push(v); t += v; });
+      row.push(t);
+      rows.push(row);
+    });
+    const tr = ['TOTAL','','', MESAS.reduce((s,m)=>s+m.padron_mesa,0)];
+    const calc = calcularTotales(ck);
+    cargo.listas.forEach(l => tr.push(calc.totales['l'+l.num]||0));
+    EXTRAS.forEach(e => tr.push(calc.totales[e]||0));
+    tr.push(calc.totalGeneral);
+    rows.push(tr);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), cargo.nombre.substring(0,30));
+  });
+  const f = 'Escrutinio_FCEFyN_export_' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.xlsx';
+  XLSX.writeFile(wb, f);
+  showToast('Excel exportado', 'success');
+}
+
+function exportarJSON() {
+  const o = {state, lastUpdate, exportedAt: new Date().toISOString()};
+  const b = new Blob([JSON.stringify(o, null, 2)], {type:'application/json'});
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = u;
+  a.download = 'escrutinio_backup_' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.json';
+  a.click();
+  URL.revokeObjectURL(u);
+  showToast('Backup descargado','success');
+}
+
+function importarJSON() { document.getElementById('importFile').click(); }
+
+function cargarJSON(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const o = JSON.parse(e.target.result);
+      if (!o.state) throw new Error('Formato invalido');
+      if (!confirm('Reemplazar los datos actuales con los del backup?')) return;
+      state = o.state;
+      lastUpdate = o.lastUpdate;
+      saveState();
+      renderResumen(); renderMesasGrid(); renderCargaForm(); renderEscuela();
+      showToast('Backup cargado', 'success');
+    } catch (err) { showToast('Error: ' + err.message, 'error'); }
+  };
+  r.readAsText(f);
+}
+
+function resetTodo() {
+  if (!confirm('Borrar TODOS los datos? No se puede deshacer.')) return;
+  if (!confirm('Confirmar nuevamente: vas a borrar todas las mesas. Seguro?')) return;
+  state = {};
+  lastUpdate = null;
+  localStorage.removeItem(STORAGE_KEY);
+  saveState();
+  renderResumen(); renderMesasGrid(); renderCargaForm(); renderEscuela();
+  showToast('Todos los datos borrados', 'info');
+}
+
+loadState();
+poblarSelectMesa();
+renderCargaForm();
+renderResumen();
+renderMesasGrid();
+renderListas();
+renderEscuela();
+startPolling();
+</script>
+</body>
+</html>
